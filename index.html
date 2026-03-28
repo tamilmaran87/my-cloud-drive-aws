@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Private Cloud Drive</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f0f2f5; }
+        .upload-card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); text-align: center; width: 350px; }
+        h2 { color: #232f3e; margin-bottom: 1.5rem; }
+        input[type="file"] { margin-bottom: 1.5rem; width: 100%; }
+        button { background-color: #ff9900; color: white; border: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; transition: background 0.3s; }
+        button:hover { background-color: #ec7211; }
+        #status { margin-top: 1.5rem; font-size: 0.9rem; color: #555; }
+    </style>
+</head>
+<body>
+<div class="upload-card">
+    <h2>My Cloud Drive</h2>
+    <input type="file" id="myFile">
+    <button onclick="startUpload()">Upload to S3</button>
+    <div id="status">Ready to upload...</div>
+</div>
+<script>
+    const API_ENDPOINT = "https://qoz2rugcn2mo64v3dyibsmtbui0rkoxr.lambda-url.eu-north-1.on.aws";
+    async function startUpload() {
+        const fileInput = document.getElementById('myFile');
+        const statusDiv = document.getElementById('status');
+        if (fileInput.files.length === 0) {
+            alert("Please select a file first!");
+            return;
+        }
+        const file = fileInput.files[0];
+        statusDiv.innerHTML = "Requesting secure link...";
+        try {
+            const response = await fetch(`${API_ENDPOINT}?file=${encodeURIComponent(file.name)}`);
+            if (!response.ok) throw new Error('API call failed: ' + response.status);
+            const data = await response.json();
+            statusDiv.innerHTML = "Uploading directly to S3...";
+            const uploadResponse = await fetch(data.uploadURL, {
+                method: 'PUT',
+                body: file,
+                headers: { 'Content-Type': file.type || 'application/octet-stream' }
+            });
+            if (uploadResponse.ok) {
+                statusDiv.innerHTML = "Success! File is safe in S3.";
+            } else {
+                statusDiv.innerHTML = "Upload failed: " + uploadResponse.status;
+            }
+        } catch (error) {
+            statusDiv.innerHTML = "Error: " + error.message;
+        }
+    }
+</script>
+</body>
+</html>
